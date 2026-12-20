@@ -128,7 +128,42 @@ def Explor_Data_Finding(raw_df: pd.DataFrame,out_path: str = "docs/eda_findings.
         f.write("### By `payment_mode`\n" + grp_pay.to_markdown(index=False) + "\n\n")
         f.write("### By `weather`\n" + grp_weather.to_markdown(index=False) + "\n")
     
+# duplicate the dataframes for orders and customers
 
+def clean_orders(df: pd.DataFrame):
+    
+    #first i am droping duplicates keeping the first one and creating a copy of the dataframe
+    cleaned = df.drop_duplicates(keep="first").copy()
+    
+    
+    # 2nd i am converting the order_date column to datetime format    
+    cleaned["order_date"] = pd.to_datetime(cleaned["order_date"], format="%d-%m-%Y")
+
+# fill missing values for restaurant_rating and customer_age with median values best fit for the missing value
+# median is a better measure of central tendency for skewed data, which is often the case with ratings and ages. 
+# It helps to reduce the impact of outliers on the imputation process.
+    cleaned["restaurant_rating"] = cleaned["restaurant_rating"].fillna(
+    cleaned["restaurant_rating"].median())
+    
+    #fill missing vlaue for customer ag
+    cleaned["customer_age"] = cleaned["customer_age"].fillna(
+        cleaned["customer_age"].median()
+    )
+    
+    # for flagging out the outlier we need the lower and upper range which form a decision boundary for the outlier detection. 
+    #iqr = cleaned["order_value_inr"].quantile(0.25) -  cleaned["order_value_inr"].quantile(0.75)
+    iqr = cleaned["order_value_inr"].quantile(0.75) - cleaned["order_value_inr"].quantile(0.25)
+    
+    lower_fence = cleaned["order_value_inr"].quantile(0.25) - 1.5 * iqr
+    upper_fence = cleaned["order_value_inr"].quantile(0.75) + 1.5 * iqr
+
+# checking the order value if the value id bigger or out of the range then flagg thaat high value order
+    cleaned["is_high_value_order"] = (cleaned["order_value_inr"] < lower_fence) | (
+        cleaned["order_value_inr"] > upper_fence
+    )
+
+    return cleaned
+    #return cleaned
     
     
 if __name__ == "__main__":
@@ -136,9 +171,9 @@ if __name__ == "__main__":
     os.makedirs("docs", exist_ok=True)
 
     raw_orders = read_orders("data/raw/orders.csv")
-    #cleaned_orders = clean_orders(raw_orders)
-    #cleaned_orders.to_csv("data/processed/orders_clean.csv", index=False)
+    cleaned_orders = clean_orders(raw_orders)
+    cleaned_orders.to_csv("data/processed/orders_clean.csv", index=False)
 
-    #generate_audit_report(raw_orders, cleaned_orders, "docs/data_audit.md")
+    generate_audit_report(raw_orders, cleaned_orders, "docs/data_audit.md")
     Explor_Data_Finding(raw_orders, "docs/eda_findings.md")
     print("the file orders_clean.csv , docs/data_audit.md  and the file for task 4 'eda_findings.md' have been generated successfully.")
