@@ -1,0 +1,2 @@
+# Pin every third-party package you import: package==x.y.z
+# Fill in after coding (e.g. via `pip freeze`, trimmed to what you import).
