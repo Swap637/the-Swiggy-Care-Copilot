@@ -12,7 +12,7 @@ def  build_features(df):
     # Date-time features from order_date: order_month, order_dayofweek, is_weekend. 
     Cleaned_df['order_date'] = pd.to_datetime(Cleaned_df['order_date'])
     Cleaned_df['order_month'] = Cleaned_df['order_date'].dt.month
-    Cleaned_df['order_dayofweek'] = Cleaned_df['order_date'].dt.dayofweek
+    Cleaned_df['order_dayofweek'] = Cleaned_df['order_date'].dt.day_of_week
     Cleaned_df['is_weekend'] = Cleaned_df['order_dayofweek'].isin([5, 6])
     
     # Derived features: delay_min (actual_delivery_min - promised_eta_min),

@@ -139,9 +139,9 @@ def clean_orders(df: pd.DataFrame):
     # 2nd i am converting the order_date column to datetime format    
     cleaned["order_date"] = pd.to_datetime(cleaned["order_date"], format="%d-%m-%Y")
 
-# fill missing values for restaurant_rating and customer_age with median values best fit for the missing value
-# median is a better measure of central tendency for skewed data, which is often the case with ratings and ages. 
-# It helps to reduce the impact of outliers on the imputation process.
+    # fill missing values for restaurant_rating and customer_age with median values best fit for the missing value
+    # median is a better measure of central tendency for skewed data, which is often the case with ratings and ages. 
+    # It helps to reduce the impact of outliers on the imputation process.
     cleaned["restaurant_rating"] = cleaned["restaurant_rating"].fillna(
     cleaned["restaurant_rating"].median())
     
@@ -157,7 +157,7 @@ def clean_orders(df: pd.DataFrame):
     lower_fence = cleaned["order_value_inr"].quantile(0.25) - 1.5 * iqr
     upper_fence = cleaned["order_value_inr"].quantile(0.75) + 1.5 * iqr
 
-# checking the order value if the value id bigger or out of the range then flagg thaat high value order
+    # checking the order value if the value id bigger or out of the range then flagg thaat high value order
     cleaned["is_high_value_order"] = (cleaned["order_value_inr"] < lower_fence) | (
         cleaned["order_value_inr"] > upper_fence
     )
@@ -176,4 +176,8 @@ if __name__ == "__main__":
 
     generate_audit_report(raw_orders, cleaned_orders, "docs/data_audit.md")
     Explor_Data_Finding(raw_orders, "docs/eda_findings.md")
-    print("the file orders_clean.csv , docs/data_audit.md  and the file for task 4 'eda_findings.md' have been generated successfully.")
+
+    print("orders_clean.csv, docs/data_audit.md, and docs/eda_findings.md generated successfully.")
+    print("Clean data shape:", cleaned_orders.shape)
+    print("Missing values:\n", cleaned_orders.isna().sum())
+    print("Duplicate order_id count:", cleaned_orders["order_id"].duplicated().sum())
