@@ -45,7 +45,15 @@ def  build_features(df):
     membership_map = {"Basic": 0, "Silver": 1, "Gold": 2}
     Cleaned_df["membership_level_code"] = Cleaned_df["membership_level"].map(membership_map)
     
-    
+   # One-hot columns for the nominal columns city_tier, cuisine_category, 
+   # payment_mode and weather. 
+    nominal_columns = ["city_tier", "cuisine_category", "payment_mode", "weather"]
+    for col in nominal_columns:
+        dummies = pd.get_dummies(Cleaned_df[col], prefix=col,columns=nominal_columns,
+        drop_first=False,
+        dtype=int,)
+        Cleaned_df = pd.concat([Cleaned_df, dummies], axis=1)
+
     return Cleaned_df
 
 if __name__ == "__main__":
