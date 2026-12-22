@@ -1,7 +1,7 @@
 import os
 import pandas as pd
 
-from data import clean_orders
+from src.data import clean_orders
 
 # part of Feature engineering for Swiggy Care Dataset
 def  build_features(df):
