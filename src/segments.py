@@ -84,3 +84,28 @@ final_profile = profile.merge(refund_rates, on="segment")
 
 print("\n--- Segment Profile Table ---")
 print(final_profile.round(2).to_markdown(index=False))
+
+# Collect metrics in a list during the loop
+k_results = []
+for k in range(2, 7):
+    kmeans = KMeans(n_clusters=k, random_state=42, n_init=10)
+    labels = kmeans.fit_predict(scaled_features)
+    k_results.append({
+        "K": k,
+        "Inertia": round(kmeans.inertia_, 2),
+        "Silhouette Score": round(silhouette_score(scaled_features, labels), 4)
+    })
+
+k_df = pd.DataFrame(k_results)
+
+# Write to docs/modelling_report.md
+os.makedirs("docs", exist_ok=True)
+with open("docs/modelling_report.md", "w", encoding="utf-8") as f:
+    f.write("# Modelling Report\n\n")
+    f.write("## 1. Customer Segmentation (K-Means)\n\n")
+    f.write("### K Selection Metrics\n\n")
+    f.write(k_df.to_markdown(index=False) + "\n\n")
+    f.write("### Justification for Chosen K\n\n")
+    f.write("TODO: Write 2–4 sentences justifying K=3 using both inertia (elbow) and silhouette score.\n\n")
+    f.write("### Segment Profile Table\n\n")
+    f.write(final_profile.round(2).to_markdown(index=False) + "\n")
