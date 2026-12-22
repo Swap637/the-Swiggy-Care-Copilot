@@ -98,6 +98,13 @@ for k in range(2, 7):
 
 k_df = pd.DataFrame(k_results)
 
+# K = 3 was chosen because it delivers a sharp elbow in inertia, 
+# dropping by 68.4% from 1,473.63 (K = 2) to 465.91 (K = 3), 
+# after which reductions flatten out substantially (362.45 at K = 4).
+
+# t also achieves the highest silhouette score of all tested values at 0.7000, 
+# compared to 0.5337 at K = 2 and 0.5825 at K = 4
+
 # Write to docs/modelling_report.md
 os.makedirs("docs", exist_ok=True)
 with open("docs/modelling_report.md", "w", encoding="utf-8") as f:
