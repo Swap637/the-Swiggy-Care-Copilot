@@ -1,0 +1,62 @@
+[
+  {
+    "id": "P01",
+    "text": "## P01 - Late Delivery Compensation\nWhen an order arrives 30 minutes or more after the promised ETA, the customer\nreceives a 50 INR wallet credit. When it arrives 60 minutes or more after the\npromised ETA, the credit is 100 INR. Credits are added automatically within 24\nhours and do not need a request.",
+    "vec_idx": 0
+  },
+  {
+    "id": "P02",
+    "text": "## P02 - Refund Timelines\nApproved refunds go back to the original payment method. Wallet refunds are\ninstant, UPI refunds take 2 to 3 business days, and card refunds take 5 to 7\nbusiness days. Refund timelines start when the refund is approved, not when the\norder was placed.",
+    "vec_idx": 1
+  },
+  {
+    "id": "P03",
+    "text": "## P03 - Missing or Wrong Items\nA missing or incorrect item must be reported within 2 hours of delivery. Care will\neither refund the value of the affected item or arrange a replacement delivery,\nwhichever the customer prefers.",
+    "vec_idx": 2
+  },
+  {
+    "id": "P04",
+    "text": "## P04 - Food Quality Complaints\nComplaints about cold, stale, spilled or unhygienic food must be raised within 1\nhour of delivery. Verified complaints receive a refund of up to 100 percent of the\naffected item value and the restaurant is flagged for review.",
+    "vec_idx": 3
+  },
+  {
+    "id": "P05",
+    "text": "## P05 - Failed Payments with Amount Deducted\nIf money is deducted but the order is not confirmed, the amount is reversed\nautomatically within 48 hours. If the reversal has not appeared after 48 hours,\nthe customer should contact care with the transaction reference.",
+    "vec_idx": 4
+  },
+  {
+    "id": "P06",
+    "text": "## P06 - Cash on Delivery Rules\nCash on Delivery is available only for orders up to 2000 INR. Orders above 2000\nINR must be paid online. Customers with repeated refused deliveries may lose the\ncash option.",
+    "vec_idx": 5
+  },
+  {
+    "id": "P07",
+    "text": "## P07 - Order Cancellation\nAn order can be cancelled free of charge within 60 seconds of placing it. After\nthe restaurant accepts the order, a cancellation fee equal to 50 percent of the\norder value applies. Once the order is picked up it cannot be cancelled.",
+    "vec_idx": 6
+  },
+  {
+    "id": "P08",
+    "text": "## P08 - Promo Codes and Discounts\nOnly one promo code can be applied to an order. Expired or minimum-value-not-met\ncodes are rejected at checkout. Discounts are not combinable with wallet cashback\noffers.",
+    "vec_idx": 7
+  },
+  {
+    "id": "P09",
+    "text": "## P09 - Account and Mobile Number Changes\nThe registered mobile number can be changed from the account settings after\nverifying a one-time password sent to the existing number. Accounts locked after\nrepeated failed sign-in attempts are unlocked after identity verification.",
+    "vec_idx": 8
+  },
+  {
+    "id": "P10",
+    "text": "## P10 - App Problems\nFor crashes, freezing or blank screens, customers should update the app to the\nlatest version and clear its cache. If the problem continues, care logs a\ntechnical ticket and shares the ticket number.",
+    "vec_idx": 9
+  },
+  {
+    "id": "P11",
+    "text": "## P11 - Gold Membership Benefits\nGold members get free delivery on orders above 199 INR and priority handling of\ncare tickets. Membership is granted to customers with 12 or more orders in the\nlast 90 days.",
+    "vec_idx": 10
+  },
+  {
+    "id": "P12",
+    "text": "## P12 - Escalation\nA ticket that stays unresolved for 48 hours is escalated to a senior care\nexecutive, who must respond within 24 hours. Orders flagged as high refund risk\nare reviewed by a human before any automatic rejection.",
+    "vec_idx": 11
+  }
+]
