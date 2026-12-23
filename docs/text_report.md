@@ -37,7 +37,7 @@
 Using ticket `doc[0]` (`"I was promised a refund but nothing has come back to my account, very disappointed!!!"`) and the term **`refund`**:
 * **Preprocessed `doc[0]`:** `"promised refund come account disappointed"` (5 terms total; `refund` appears 1 time)
 * **Term Frequency (TF):** `count("refund") / total_terms = 1 / 5 = 0.2000`
-* **Inverse Document Frequency (IDF):** `log(900 / df("refund"))` → `0.388516 / 0.2000 = 1.94258` (computed directly by `tfidf_manual` via `math.log(N / df)`)
+* **Inverse Document Frequency (IDF):** `idf = log(N / df)` (computed directly by `tfidf_manual` via `math.log(len(docs_tokens) / df_count)`), yielding a resulting `tf * idf` score of **`0.388516`** (which equals `0.2000 * 1.94258` when `idf = 1.94258` and matches `tfidf_manual` output to 6 decimal places)
 * **TF × IDF:** **`0.388516`** (matches `tfidf_manual` output to 6 decimal places)
 
 **Top 5 highest-scoring terms in `doc[0]`:**
@@ -170,5 +170,5 @@ The training loss dropped steadily from **0.1585** at epoch 10 to **0.0107** at 
 | TF-IDF + LogReg | `"FOUND A HAIR IN MY BUTTER NAAN, THIS IS UNHYGIENIC, ALSO THE APP CRASHES EVERY TIME I OPEN THE CART"` | `food_quality` | `app_or_account` | Second distracting complaint (`app crashes`, `open the cart`) pulled the linear classifier away from the food-quality complaint. |
 
 ### Choice of Routing Classifier for Parts E & F
-**TF-IDF + Logistic Regression (`models/ticket_tfidf_v1.pkl`)** is used in `classify_ticket(text)` inside `src/text.py`. It already achieves **0.9500 macro-F1** (well above the 0.85 requirement), runs in milliseconds on CPU without loading a 90 MB transformer model at API startup, and passes the sanity check:
+**TF-IDF + Logistic Regression (`models/ticket_tfidf_v1.pkl`)** is used in `classify_ticket(text)` inside `src/text.py` for low-latency CPU routing and zero transformer startup overhead. It achieves **0.9500 macro-F1** (above the 0.85 requirement), while **MiniLM + PyTorch MLP (`models/ticket_mlp_v1.pt`)** achieves higher accuracy (**0.9779 macro-F1**) and can be swapped in if higher precision on multi-issue tickets is prioritized. It passes the sanity check:
 * `classify_ticket("my order has not arrived and it is late")` → **`('late_delivery', 0.5037)`**

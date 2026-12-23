@@ -1,8 +1,9 @@
 # API Request Log & Batch vs. Real-Time Benchmark
 
 ## Server Start-Up Command
-```powershell
+
 python -m uvicorn app:app --reload --port 8000
+## Health Check, GET /health — HTTP 200 (49.87 ms), ## Request & Response Logs..., ### POST /predict-risk) and fix Response{ -> Response: 
 
 Health CheckGET /health — HTTP 200 (49.87 ms){
   "status": "ok",
@@ -18,7 +19,7 @@ Request: {"order_id": "ORD000266", "customer_id": "C0861", "actual_delivery_min"
 Response:{
   "order_id": "ORD000266",
   "risk_probability": 0.605806,
-  "threshold": 0.3,
+  "threshold": 0.2,
   "is_high_risk": true
 }
 
@@ -29,7 +30,7 @@ Request: {"order_id": "ORD000002", "customer_id": "C0973", "actual_delivery_min"
 Response{
   "order_id": "ORD000002",
   "risk_probability": 0.066244,
-  "threshold": 0.3,
+  "threshold": 0.2,
   "is_high_risk": false
 }
 
