@@ -10,16 +10,17 @@ _MODEL_PATHS = {
     "v2": "models/model_v2.pkl",
 }
 _SEGMENTS_PATH = "data/processed/customer_segments.csv"
-
+_MODEL_CACHE: dict[str, dict] = {}
 
 def load_model(version: str = "v2"):
-    """Load a serialized refund-risk model bundle ('v1' or 'v2')."""
-    if version not in _MODEL_PATHS:
-        raise ValueError(f"Unknown model version '{version}'. Expected one of {list(_MODEL_PATHS)}.")
-    return joblib.load(_MODEL_PATHS[version])
+    """Load and cache models/model_v1.pkl or models/model_v2.pkl."""
+    if version not in _MODEL_CACHE:
+        path = f"models/model_{version}.pkl"
+        _MODEL_CACHE[version] = joblib.load(path)
+    return _MODEL_CACHE[version]
 
 
-def _prepare_matrix(df: pd.DataFrame, bundle) -> pd.DataFrame:
+def _prepare_matrix(df: pd.DataFrame, bundle):
     """Build Part A features, attach customer segments, and align columns to the model."""
     work = df.copy()
     if "order_date" in work.columns:
