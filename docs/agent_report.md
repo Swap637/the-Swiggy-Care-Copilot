@@ -1,66 +1,82 @@
-# Care Agent Report (Part E)
+=== 1. VALIDATION CASES ===
+[Empty] tools=[] | answer=Please provide a message so I can help with your order or care policy question.
+[Malformed] tools=[] | answer=The order ID 'ORD00026' is not valid. Please share a valid order ID in the format ORD followed by 6 digits (for example, ORD000266).
+[Missing] tools=['get_order_details'] | answer=I could not find order ORD999999 in our records, so I cannot check compensation or refund risk. Please double-check the order ID.
 
-## 1. Agent Rule Table (`src/agent.py`)
+=== 2. 12-TURN SCRIPTED SESSION ===
 
-| Condition / Signal | Tools Planned | Notes |
-|---|---|---|
-| Empty / whitespace-only message | None (refuse) | No tool called; polite refusal |
-| Malformed order ID (not matching `^ORD\d{6}$`) | None (refuse) | No tool called; polite refusal |
-| Well-formed order ID + `get_order_details` error | `get_order_details` only | Stops before compensation/risk tools; polite refusal |
-| Effective order ID + lateness signal (`is_lateness_q` or `late_delivery`) | `get_order_details`, `check_delay_compensation`, `predict_refund_risk` | Uses explicit ID or remembered `last_order_id` |
-| Effective order ID + non-lateness risk category (`refund_status`, `wrong_or_missing_item`, `food_quality`) | `get_order_details`, `predict_refund_risk` | Skips `check_delay_compensation` |
-| Policy query (`is_policy_q` and not `is_memory_q`) | `search_policy` | Retrieves top-3 policy chunks from Part D store |
-| Memory question (`is_memory_q`) | None (uses `Memory`) | Places `[MEMORY]` chunk first with key facts + recalled turns |
+Turn 1: Hi, I am Aarav from Pune.
+  Answer : Customer name: Aarav; last_order_id: none. [MEMORY]
+  Tools  : []
+  Tokens : 6/150 | Dropped: False | Recalled: []
 
----
+Turn 2: My order ORD000266 was very late.
+  Answer : Order ORD000266 has delay_min=104, compensation_inr=100 under policy P01. [P01]
+  Tools  : ['get_order_details', 'check_delay_compensation', 'predict_refund_risk']
+  Tokens : 18/150 | Dropped: False | Recalled: [(1, 0.1524)]
 
-## 2. Validation Behaviour
+Turn 3: Will I get any compensation for it?
+  Answer : Order ORD000266 has delay_min=104, compensation_inr=100 under policy P01. [P01]
+  Tools  : ['get_order_details', 'check_delay_compensation', 'predict_refund_risk']
+  Tokens : 34/150 | Dropped: False | Recalled: [(2, 0.1132), (1, 0.0451)]
 
-1. **Empty / whitespace message (`"   "`):** Refused politely with **no tool called** (`tools_called=[]`).
-2. **Malformed order ID (`"Where is ORD00026?"`):** Rejected politely with **no tool called** (`tools_called=[]`).
-3. **Unknown well-formed order ID (`"ORD999999 never reached me"`):** Called `get_order_details` **once**, received the not-found error, called no other tool, and returned a polite refusal.
+Turn 4: Also what is the refund timeline for UPI?
+  Answer : ## P02 - Refund Timelines Approved refunds go back to the original payment method. Wallet refunds are instant, UPI refunds take 2 to 3 business days, and card refunds take 5 to 7 business days. Refund timelines start when the refund is approved, not when the order was placed. [P02]
+  Tools  : ['search_policy']
+  Tokens : 51/150 | Dropped: False | Recalled: [(2, 0.2707), (3, 0.2178)]
 
----
+Turn 5: Can I use two promo codes next time?
+  Answer : ## P08 - Promo Codes and Discounts Only one promo code can be applied to an order. Expired or minimum-value-not-met codes are rejected at checkout. Discounts are not combinable with wallet cashback offers. [P08]
+  Tools  : ['search_policy']
+  Tokens : 109/150 | Dropped: False | Recalled: [(2, 0.2399), (3, 0.1533)]
 
-## 3. Scripted 12-Turn Session Transcript
+Turn 6: How do I change my registered mobile number?
+  Answer : ## P09 - Account and Mobile Number Changes The registered mobile number can be changed from the account settings after verifying a one-time password sent to the existing number. Accounts locked after repeated failed sign-in attempts are unlocked after identity verification. [P09]
+  Tools  : ['search_policy']
+  Tokens : 145/150 | Dropped: True | Recalled: [(5, 0.2203), (2, 0.1347)]
 
-| Turn | User Message | Tools Called | Buffer Tokens | Older Dropped? | Answer |
-|---:|:---|:---|---:|:---|:---|
-| 1 | Hi, I am Aarav from Pune. | `[]` | 7 | False | Customer name: Aarav; last_order_id: none. [MEMORY] |
-| 2 | My order ORD000266 was very late. | `['get_order_details', 'check_delay_compensation', 'predict_refund_risk']` | 21 | False | Order ORD000266 has delay_min=104, compensation_inr=100 under policy P01. [P01] |
-| 3 | Will I get any compensation for it? | `['get_order_details', 'check_delay_compensation', 'predict_refund_risk']` | 39 | False | Order ORD000266 has delay_min=104, compensation_inr=100 under policy P01. [P01] |
-| 4 | Also what is the refund timeline for UPI? | `['search_policy']` | 58 | False | ## P02 - Refund Timelines ... [P02] |
-| 5 | Can I use two promo codes next time? | `['search_policy']` | 118 | False | ## P08 - Promo Codes and Discounts ... [P08] |
-| 6 | How do I change my registered mobile number? | `['search_policy']` | 148 | True | ## P09 - Account and Mobile Number Changes ... [P09] |
-| 7 | Do Gold members get free delivery? | `['search_policy']` | 103 | True | ## P11 - Gold Membership Benefits ... [P11] |
-| 8 | The app freezes on the cart page. | `['search_policy']` | 150 | True | ## P10 - App Problems ... [P10] |
-| 9 | What is the cancellation fee after the restaurant accepts? | `['search_policy']` | 147 | True | ## P07 - Order Cancellation ... [P07] |
-| 10 | Is Cash on Delivery allowed for a 2500 rupee order? | `['search_policy']` | 118 | True | ## P06 - Cash on Delivery Rules ... [P06] |
-| 11 | Remind me which order I complained about and what is my name? | `[]` | 122 | True | Customer name: Aarav; remembered order: ORD000266 (recalled turn 11, similarity 1.000). Earlier question context: Remind me which order I complained about and what is my name? [MEMORY] |
-| 12 | What did I ask earlier about changing my number? | `[]` | 150 | True | Customer name: Aarav; remembered order: ORD000266 (recalled turn 12, similarity 1.000). Earlier question context: What did I ask earlier about changing my number? [MEMORY] |
+Turn 7: Do Gold members get free delivery?
+  Answer : ## P11 - Gold Membership Benefits Gold members get free delivery on orders above 199 INR and priority handling of care tickets. Membership is granted to customers with 12 or more orders in the last 90 days. [P11]
+  Tools  : ['search_policy']
+  Tokens : 148/150 | Dropped: True | Recalled: [(2, 0.1921), (3, 0.1879)]
 
-### Memory Components Used
-* **Turn 3 (remembered order without explicit ID):** Supplied by **Key Facts** (`last_order_id="ORD000266"`), resolving `delay_min=104` and `compensation_inr=100` under `P01`.
-* **Turn 11 (order + name after buffer drops):** Supplied by **Key Facts** (`name="Aarav"`, `last_order_id="ORD000266"`) after older turns were dropped from the 150-token buffer view (`dropped=True` from Turn 6 onward).
-* **Turn 12 (earlier mobile-number question):** Supplied by **Vector Memory** recall (`[(12, 1.0), (6, 0.5552)]`), where **Turn 6** (`"How do I change my registered mobile number?"`) is the highest-scoring prior turn at similarity **0.5552** (excluding the current turn's self-match at 1.0).
+Turn 8: The app freezes on the cart page.
+  Answer : ## P10 - App Problems For crashes, freezing or blank screens, customers should update the app to the latest version and clear its cache. If the problem continues, care logs a technical ticket and shares the ticket number. [P10]
+  Tools  : ['search_policy']
+  Tokens : 143/150 | Dropped: True | Recalled: [(2, 0.1882), (7, 0.1296)]
 
----
+Turn 9: What is the cancellation fee after the restaurant accepts?
+  Answer : ## P07 - Order Cancellation An order can be cancelled free of charge within 60 seconds of placing it. After the restaurant accepts the order, a cancellation fee equal to 50 percent of the order value applies. Once the order is picked up it cannot be cancelled. [P07]
+  Tools  : ['search_policy']
+  Tokens : 149/150 | Dropped: True | Recalled: [(4, 0.3241), (7, 0.3065)]
 
-## 4. Scenario Evaluation (Fresh Session Each)
+Turn 10: Is Cash on Delivery allowed for a 2500 rupee order?
+  Answer : ## P06 - Cash on Delivery Rules Cash on Delivery is available only for orders up to 2000 INR. Orders above 2000 INR must be paid online. Customers with repeated refused deliveries may lose the cash option. [P06]
+  Tools  : ['search_policy']
+  Tokens : 113/150 | Dropped: True | Recalled: [(7, 0.42), (9, 0.2303)]
 
-| # | Scenario Message | Tools Called | Compensation | Matches Expected? |
-|---:|:---|:---|---:|:---|
-| 1 | ORD000266 was delivered so late, what do I get? (promised 30, actual 134 minutes) | `['get_order_details', 'check_delay_compensation', 'predict_refund_risk']` | INR 100 | Yes (delay 104, INR 100, P01) |
-| 2 | Order ORD000047 arrived late (promised 41, actual 99) | `['get_order_details', 'check_delay_compensation', 'predict_refund_risk']` | INR 50 | Yes (delay 58, INR 50, P01) |
-| 3 | ORD000009 reached after a long wait (promised 37, actual 67) | `['get_order_details', 'check_delay_compensation', 'predict_refund_risk']` | INR 50 | Yes (delay 30, INR 50, P01) |
-| 4 | ORD000001 was a bit late (promised 31, actual 60) | `['get_order_details', 'check_delay_compensation', 'predict_refund_risk']` | INR 0 | Yes (delay 29, INR 0, P01) |
-| 5 | ORD000002 was fine, just checking the status (promised 29, actual 37) | `['get_order_details', 'predict_refund_risk']` | N/A | Yes (delay 8, no compensation call) |
-| 6 | ORD999999 never reached me | `['get_order_details']` | N/A | Yes (not-found error + polite refusal) |
-| 7 | Where is ORD00026? | `[]` | N/A | Yes (malformed ID rejected, no tools) |
-| 8 | How long does a card refund take? | `['search_policy']` | N/A | Yes (P02 cited) |
+Turn 11: Remind me which order I complained about and what is my name?
+  Answer : Customer name: Aarav; remembered order: ORD000266 (recalled turn 2, similarity 0.492). Earlier question context: My order ORD000266 was very late. [MEMORY]
+  Tools  : []
+  Tokens : 117/150 | Dropped: True | Recalled: [(2, 0.4922), (3, 0.188)]
 
----
+Turn 12: What did I ask earlier about changing my number?
+  Answer : Customer name: Aarav; remembered order: ORD000266 (recalled turn 6, similarity 0.555). Earlier question context: How do I change my registered mobile number? [MEMORY]
+  Tools  : []
+  Tokens : 147/150 | Dropped: True | Recalled: [(6, 0.5552), (11, 0.3059)]
 
-## 5. Single Agent vs. Several Agents
+=== 3. 8 SCENARIOS ===
+Scenario 1: tools=['get_order_details', 'check_delay_compensation', 'predict_refund_risk'] | answer=Order ORD000266 has delay_min=104, compensation_inr=100 under policy P01. [P01]
+Scenario 2: tools=['get_order_details', 'check_delay_compensation', 'predict_refund_risk'] | answer=Order ORD000047 has delay_min=58, compensation_inr=50 under policy P01. [P01]
+Scenario 3: tools=['get_order_details', 'check_delay_compensation', 'predict_refund_risk'] | answer=Order ORD000009 has delay_min=30, compensation_inr=50 under policy P01. [P01]
+Scenario 4: tools=['get_order_details', 'check_delay_compensation', 'predict_refund_risk'] | answer=Order ORD000001 has delay_min=29, compensation_inr=0 under policy P01. [P01]
+Scenario 5: tools=['get_order_details', 'check_delay_compensation', 'predict_refund_risk'] | answer=Order ORD000002 has delay_min=8, compensation_inr=0 under policy P01. [P01]
+Scenario 6: tools=['get_order_details'] | answer=I could not find order ORD999999 in our records, so I cannot check compensation or refund risk. Please double-check the order ID.
+Scenario 7: tools=[] | answer=The order ID 'ORD00026' is not valid. Please share a valid order ID in the format ORD followed by 6 digits (for example, ORD000266).
+Scenario 8: tools=['search_policy'] | answer=## P02 - Refund Timelines Approved refunds go back to the original payment method. Wallet refunds are instant, UPI refunds take 2 to 3 business days, and card refunds take 5 to 7 business days. Refund timelines start when the refund is approved, not when the order was placed. [P02]
 
-A single agent is the right fit here because care routing, order lookups, P01 delay math, policy retrieval, and session memory share one deterministic control loop with low coordination overhead and easy auditability. Splitting into multiple agents would be worthwhile if latency SLAs, security boundaries, or model choices diverge—for example, a **Triage/Router Agent** (passes `{intent, order_id, valid_id}`), an **Order & Risk Agent** (passes `{order_details, compensation, risk_score}`), a **Policy RAG Agent** (passes `{cited_chunks}`), and a **Response/Memory Agent** (formats the final reply and updates session memory).
+
+ConditionValidation / TriggerTools Called (in order)Response / Memory BehaviorEmpty or whitespace-only messagenot strippedNone (action: "none")Polite refusal asking for a message; not added to memory.Malformed order IDMatches \bORD[A-Za-z0-9]+\b but fails ^ORD\d{6}$ (e.g., ORD00026)None (action: "none")Polite refusal requesting ORD + 6 digits; turn recorded in memory.Well-formed order ID not in datasetget_order_details returns {"error": ...} (e.g., ORD999999)get_order_details onlyStops immediately before calling any other tool; returns polite not-found refusal.Valid effective_order_id (in message, or remembered last_order_id when lateness keywords/class match)ORD\d{6} found in message, or is_lateness_q is True with last_order_id in memoryget_order_details, check_delay_compensation (+ predict_refund_risk if is_lateness_q or category is refund_status, wrong_or_missing_item, or food_quality)Formats delay and INR compensation under [P01].Policy question (not a memory question)Matches _POLICY_WORDS_RE, or no order ID with confidence >= 0.6 in refund_status / wrong_or_missing_item / food_quality / app_or_accountsearch_policyRetrieves top-3 policy chunks and answers grounded in the top policy chunk (e.g., [P02], [P06]–[P11]).Memory / recall questionMatches _MEMORY_RE (remind me, my name, which order, what did i ask, earlier, remember)NonePlaces key_facts + vector-memory recall(k=2) (executed before adding the current user turn) first in Context, tagged [MEMORY].General / greeting (no rule matched)e.g., "Hi, I am Aarav from Pune."NoneFalls back to [MEMORY] summary of key_facts (name, last_order_id).
+
+Why We Used One Agent (Instead of Many)
+We used a single agent here because all four tools (looking up an order, checking delay compensation, predicting refund risk, and searching policies) are fast, local, read-only checks. Keeping everything inside one simple loop—read the message, decide what to do, run the tools, and reply—is easier to build, faster to run, and avoids passing data back and forth between multiple bots. It also keeps the entire conversation history and trace in one place.

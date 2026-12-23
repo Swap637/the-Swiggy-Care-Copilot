@@ -1,99 +1,108 @@
 ## Memory module for storing and retrieving conversation history and context chunks.
 import re
 import numpy as np
-from src.rag import get_embedder, cosine_sim
+from sentence_transformers import SentenceTransformer
 
-MAX_CONTEXT_TOKENS = 150 ## As per decided in Capstomne project
+MAX_CONTEXT_TOKENS = 150  # As decided in the Capstone project
 
-_NAME_PATTERNS = [
-    re.compile(r"\bmy name is\s+([A-Za-z][A-Za-z'-]*)", re.IGNORECASE),
-    re.compile(r"\bi am\s+([A-Za-z][A-Za-z'-]*)", re.IGNORECASE),
-]
-_CITY_PATTERNS = [
-    re.compile(r"\bfrom\s+([A-Za-z][A-Za-z\s-]{1,30}?)(?:[.,!?]|$)", re.IGNORECASE),
-]
-_ORDER_RE = re.compile(r"\bORD\d{6}\b")
+_EMBEDDER = None
 
-def approx_tokens(text: str):
-    return len(text.split()) ##Approximate token count as whitespace-separated words.
 
-class Memory: ## """Conversation buffer, key-facts dictionary, and cosine vector memory."""
+def _get_embedder() -> SentenceTransformer:
+    global _EMBEDDER
+    if _EMBEDDER is None:
+        _EMBEDDER = SentenceTransformer("all-MiniLM-L6-v2")
+    return _EMBEDDER
 
+
+def _cosine_sim(a: np.ndarray, b: np.ndarray) -> float:
+    denom = float(np.linalg.norm(a) * np.linalg.norm(b))
+    if denom == 0.0:
+        return 0.0
+    return float(np.dot(a, b) / denom)
+
+
+class Memory:
     def __init__(self, max_context_tokens: int = MAX_CONTEXT_TOKENS):
         self.max_context_tokens = max_context_tokens
-        self.buffer: list[dict] = []
-        self.key_facts: dict = {
-            "name": None,
-            "city": None,
-            "last_order_id": None,
-        }
+        # 1. Conversation buffer: list of {"role": "user"|"AI", "text": str}
+        self.buffer: list[dict[str, str]] = []
+        # 2. Key facts dict (always read via .get())
+        self.key_facts: dict[str, str] = {}
+        # 3. Vector memory: list of {"turn": int, "text": str, "embedding": np.ndarray}
         self.vector_memory: list[dict] = []
-        self.turn_counter: int = 0
-        self.last_dropped_count: int = 0
-    
-    def add_user_turn(self, text: str) -> None:
-        self.turn_counter += 1
-        turn_num = self.turn_counter
-        self.buffer.append({"role": "user", "text": text})
+        self._user_turn_count = 0
 
-        # Update key facts
-        for pat in _NAME_PATTERNS:
-            m = pat.search(text)
-            if m:
-                self.key_facts["name"] = m.group(1).strip().title()
-                break
+    def add_turn(self, role: str, text: str):
+        """Append a turn to the buffer; if user turn, update key facts & vector memory."""
+        self.buffer.append({"role": role, "text": text})
+        if role == "user":
+            self._user_turn_count += 1
+            self._update_key_facts(text)
+            emb = _get_embedder().encode(text, convert_to_numpy=True)
+            self.vector_memory.append({
+                "turn": self._user_turn_count,
+                "text": text,
+                "embedding": emb,
+            })
 
-        for pat in _CITY_PATTERNS:
-            m = pat.search(text)
-            if m:
-                city = m.group(1).strip().rstrip(".,!?")
-                # Avoid capturing non-city phrases like "from Pune" -> keep short city
-                self.key_facts["city"] = city.title()
-                break
+##  # Name: "I am <Name>" or "My name is <Name>"
+    def _update_key_facts(self, text: str):
+       
+        name_match = re.search(
+            r"\b(?:my name is|i am)\s+([A-Z][a-zA-Z]+)\b", text, re.IGNORECASE
+        )
+        if name_match:
+            self.key_facts["name"] = name_match.group(1).strip()
 
-        orders = _ORDER_RE.findall(text.upper())
-        if orders:
-            self.key_facts["last_order_id"] = orders[-1]
+        # City: "from <City>"
+        city_match = re.search(r"\bfrom\s+([A-Z][a-zA-Z]+)\b", text, re.IGNORECASE)
+        if city_match:
+            self.key_facts["city"] = city_match.group(1).strip()
 
-        # Embed and store user turn
-        vec = get_embedder().encode([text], show_progress_bar=False)[0]
-        self.vector_memory.append({"turn": turn_num, "text": text, "vector": vec})
-    
-    def add_ai_turn(self, text: str):
-        self.buffer.append({"role": "AI", "text": text})
+        # Last well-formed order ID
+        oid_match = re.search(r"\b(ORD\d{6})\b", text)
+        if oid_match:
+            self.key_facts["last_order_id"] = oid_match.group(1)
 
-    def get_fact(self, key: str, default=None):
-        return self.key_facts.get(key, default)
-
+##  """Return the top-k most similar past user turns by cosine similarity."""
     def recall(self, query: str, k: int = 2):
-        if not self.vector_memory:
+        if not self.vector_memory or not query.strip():
             return []
-        q_vec = get_embedder().encode([query], show_progress_bar=False)[0]
+
+        q_emb = _get_embedder().encode(query, convert_to_numpy=True)
         scored = []
         for entry in self.vector_memory:
-            score = cosine_sim(q_vec, entry["vector"])
+            sim = _cosine_sim(q_emb, entry["embedding"])
             scored.append({
                 "turn": entry["turn"],
                 "text": entry["text"],
-                "score": float(score),
+                "score": round(sim, 4),
             })
+
         scored.sort(key=lambda x: x["score"], reverse=True)
         return scored[:k]
-    
+
     def history_for_prompt(self):
-        selected = []
+        selected: list[dict[str, str]] = []
         total_tokens = 0
-        dropped = False
 
         for turn in reversed(self.buffer):
-            t_tokens = approx_tokens(f"{turn['role']}: {turn['text']}")
-            if total_tokens + t_tokens <= self.max_context_tokens or not selected:
-                selected.append(turn)
-                total_tokens += t_tokens
-            else:
-                dropped = True
+            turn_tokens = len(turn["text"].split())
+            if total_tokens + turn_tokens > self.max_context_tokens:
                 break
+            selected.append(turn)
+            total_tokens += turn_tokens
 
         selected.reverse()
-        self.last_dropped_count = len(self.buffer) - len(selected)
+        dropped = len(selected) < len(self.buffer)
         return selected, total_tokens, dropped
+    
+    def add_user_turn(self, text: str) -> None:
+        self.add_turn("user", text)
+
+    def add_ai_turn(self, text: str) -> None:
+        self.add_turn("AI", text)
+
+    def get_fact(self, key: str, default=None):
+        return self.key_facts.get(key, default)

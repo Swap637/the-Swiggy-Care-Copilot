@@ -1,4 +1,5 @@
 ## Tool created by swap for capstone
+## Tool created by swap for capstone
 import re
 import joblib
 import pandas as pd
@@ -108,15 +109,23 @@ def predict_refund_risk(order_id: str) -> dict:
     )
 
     if feature_cols is not None:
-        X = (
-            pd.get_dummies(feat_df, columns=["segment"], drop_first=False)
-            if "segment" in feat_df.columns
-            else feat_df
-        )
-        for col in feature_cols:
-            if col not in X.columns:
-                X[col] = 0
-        X = X[feature_cols]
+        # Match train.py preprocessing: drop IDs/target/date and already-encoded raw columns
+        drop_cols = [
+            c
+            for c in ["order_id", "customer_id", "refund_requested", "order_date"]
+            if c in feat_df.columns
+        ]
+        X_raw = feat_df.drop(columns=drop_cols)
+
+        already_encoded = ["city_tier", "cuisine_category", "payment_mode", "weather"]
+        X_raw = X_raw.drop(columns=[c for c in already_encoded if c in X_raw.columns])
+
+        cat_cols = X_raw.select_dtypes(include=["object", "string", "category"]).columns.tolist()
+        if "segment" not in cat_cols and "segment" in X_raw.columns:
+            cat_cols.append("segment")
+
+        X = pd.get_dummies(X_raw, columns=cat_cols, dtype=int)
+        X = X.reindex(columns=feature_cols, fill_value=0)
     else:
         drop_cols = [
             c
