@@ -66,7 +66,7 @@ def predict_risk_endpoint(payload: OrderRiskRequest) -> dict[str, Any]:
     try:
         prob = float(predict_one(payload.model_dump()))
     except Exception as exc:
-        raise HTTPException(status_code=400, detail=f"Prediction failed: {exc}")
+        raise HTTPException(status_code=422, detail=f"Prediction failed: {exc}")
     return {
         "order_id": payload.order_id,
         "risk_probability": round(prob, 6),
