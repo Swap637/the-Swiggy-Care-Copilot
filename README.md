@@ -6,9 +6,12 @@ Customer care copilot built on a synthetic Swiggy orders and support-ticket data
 
 | Part / Component | Metric | Value | Source |
 |---|---|---|---|
-| Part B Champion (`model_v2.pkl`) | ROC-AUC / PR-AUC / F1 / Threshold | *Replace with exact numbers from `models/model_registry.md`* | `models/model_registry.md` |
-| Part C Classifier | Macro-F1 | *Replace with exact macro-F1 from Part C output* | `src/text.py` |
-| Part D Retriever | `hit@1` / `hit@3` | *Replace with exact `hit@1` / `hit@3` from Part D output* | `src/rag.py` |
+| Part B Baseline (`model_v1.pkl`, Logistic Regression) | Test ROC-AUC / Test F1 | **0.7842** / **0.3585** | `models/model_registry.md` |
+| Part B Champion (`model_v2.pkl`, Tuned XGBoost) | Test ROC-AUC / Test F1 | **0.7603** / **0.4088** | `models/model_registry.md` |
+| Part C Classifier (TF-IDF + LogReg) | Macro-F1 | **0.9500** | `src/text.py` |
+| Part C Classifier (MiniLM + PyTorch MLP) | Macro-F1 | **0.9779** | `src/text.py` |
+| Part D Retriever (Section Chunker, MiniLM) | `hit@1` / `hit@3` | **10/12 (83.3%)** / **11/12 (91.7%)** | `src/rag.py` |
+| Part D Retriever (Keyword Baseline) | `hit@1` / `hit@3` | **5/12 (41.7%)** / **8/12 (66.7%)** | `src/rag.py` |
 
 ## Model card
 - **Intended use:** Refund-risk scoring (`POST /predict-risk`), ticket triage (`POST /triage`), and order/policy/memory care answers (`POST /ask`).
