@@ -1,4 +1,4 @@
-## Created by swap Agent models
+## Created by swap Agent models (Fixed for Part E)
 import re
 from src.text import classify_ticket
 from src.llm import build_prompt, mock_llm
@@ -72,7 +72,10 @@ def run_agent(message: str, session: Memory) -> dict:
         session.add_ai_turn(answer_text)
         return {"answer": answer_text, "trace": trace, "tools_called": []}
 
-    # Record user turn & memory context
+    # FIX 1: Recall past turns BEFORE adding the current user turn so Turn 12 doesn't self-match (sim=1.0)
+    recalled = session.recall(stripped, k=2)
+
+    # Record user turn & read memory context
     session.add_user_turn(raw_text)
     remembered_order = session.get_fact("last_order_id")
     is_memory_q = bool(_MEMORY_RE.search(stripped))
@@ -94,8 +97,8 @@ def run_agent(message: str, session: Memory) -> dict:
 
     if effective_order_id:
         actions.append(("get_order_details", effective_order_id))
-        if is_lateness_q:
-            actions.append(("check_delay_compensation", effective_order_id))
+        # FIX 2: Always run check_delay_compensation for any valid effective order ID
+        actions.append(("check_delay_compensation", effective_order_id))
         if is_lateness_q or category in {
             "refund_status",
             "wrong_or_missing_item",
@@ -148,7 +151,6 @@ def run_agent(message: str, session: Memory) -> dict:
 
     # 4. OBSERVE & ANSWER
     buffer_view, buf_tokens, dropped_older = session.history_for_prompt()
-    recalled = session.recall(stripped, k=2)
     facts = session.key_facts
 
     context_chunks: list[dict] = []
